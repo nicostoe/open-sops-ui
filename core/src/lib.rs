@@ -273,8 +273,19 @@ fn read_key_file(path: &Path) -> (Vec<Identity>, Option<String>) {
     }
 }
 
+// age 0.13 deprecates classic X25519 keys in favour of post-quantum ones.
+// The app stays with X25519: that's what existing key files, `.sops.yaml`
+// rules and teammates' keys use. Moving to post-quantum keys is a decision of
+// its own, not part of a library update.
+#[allow(deprecated)]
 fn valid_public_key(key: &str) -> bool {
     age::x25519::Recipient::from_str(key).is_ok()
+}
+
+/// A new classic X25519 identity (see `valid_public_key` for why X25519).
+#[allow(deprecated)]
+fn generate_x25519() -> age::x25519::Identity {
+    age::x25519::Identity::generate()
 }
 
 fn utc_timestamp() -> String {
@@ -2401,7 +2412,7 @@ impl App {
             }
 
             "generateKey" => {
-                let fresh = age::x25519::Identity::generate();
+                let fresh = generate_x25519();
                 let identity = Identity {
                     secret: fresh.to_string().expose_secret().to_string(),
                     public: fresh.to_public().to_string(),
@@ -2470,7 +2481,7 @@ impl App {
                 if name.is_empty() {
                     return Err("Enter a name for the server or CI.".into());
                 }
-                let fresh = age::x25519::Identity::generate();
+                let fresh = generate_x25519();
                 let identity = Identity {
                     secret: fresh.to_string().expose_secret().to_string(),
                     public: fresh.to_public().to_string(),
