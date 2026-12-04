@@ -190,6 +190,10 @@ section#editor { padding: 20px 24px; overflow: auto; }
 dialog { border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); color: var(--text); padding: 0;
   width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
 dialog::backdrop { background: rgba(0,0,0,.4); }
+/* While a dialog is open, the page behind it doesn't scroll. WebKitGTK otherwise paints the sidebar's
+   overlay scrollbar on top of the dialog. The gutter keeps the layout still where scrollbars take room. */
+aside, section#editor { scrollbar-gutter: stable; }
+body:has(dialog[open]) :is(aside, section#editor) { overflow: hidden; }
 /* Changes of a text file: wide, with a list that can be dragged taller… */
 dialog.wide { width: min(1100px, calc(100vw - 32px)); }
 dialog.wide .diff { max-height: calc(100vh - 280px); min-height: 120px; resize: vertical; }

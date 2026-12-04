@@ -343,6 +343,9 @@
     // A new encrypted file, created from the sidebar.
     await click("#newFile");
     await until("the new-file dialog", () => q("#dlg[open] #nfName"));
+    // WebKitGTK paints a scrolled sidebar's overlay scrollbar on top of a dialog; the page behind doesn't scroll meanwhile.
+    check(getComputedStyle(q("aside")).overflowY === "hidden" && getComputedStyle(q("#editor")).overflowY === "hidden",
+      "the page behind an open dialog doesn't scroll");
     await type("#nfName", "../x.env");
     await click("#nfGo");
     await shows("#nfErr", "without folders");
@@ -351,6 +354,7 @@
     await shot("14-new-file");
     await click("#nfGo");
     await until("the empty editor", () => !q("#dlg").open && q("#editor .row"));
+    check(getComputedStyle(q("aside")).overflowY === "auto", "the sidebar scrolls again once the dialog is closed");
     check(text(".filehead").includes(".env.ci") && text(".filehead").includes("New file"), "the editor opens for the new file");
     await type("#editor .row .k", "CI_TOKEN");
     await type("#editor .row .val", "abc123");
