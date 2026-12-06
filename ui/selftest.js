@@ -57,10 +57,14 @@
     }
     check(!fileBtn(".env.example"), "a plaintext file isn't listed");
     check(!q("aside").classList.contains("scanning"), "the scan bar is gone once the files are listed");
-    const dirs = [...document.querySelectorAll("#files .dir")].map((d) => d.innerText.trim());
-    check(dirs.some((d) => /^services[\\/]worker[\\/]$/.test(d)), "a file in a subfolder is grouped under its folder");
-    const sub = q("#files .dir.sub");
-    check(sub && /^config[\\/]$/.test(sub.innerText.trim()), "a nested folder shows only its own part, under its parent");
+    const dirRow = (pattern) => [...document.querySelectorAll("#files .dir")].find((d) => pattern.test(d.innerText.trim()));
+    const worker = dirRow(/^services[\\/]worker[\\/]$/);
+    check(worker, "a folder holding only one folder shares its row with it");
+    check(worker.nextElementSibling?.matches(".kids") && worker.nextElementSibling.contains(fileBtn(".env")), "a file in a subfolder is listed inside its folder");
+    const sub = [...worker.nextElementSibling.querySelectorAll(":scope > .dir")].find((d) => /^config[\\/]$/.test(d.innerText.trim()));
+    check(sub && sub.nextElementSibling.contains(fileBtn(".env.testing")), "a nested folder shows only its own part, inside its parent");
+    const indent = (name) => fileBtn(name).querySelector("svg").getBoundingClientRect().left;
+    check(indent(".env") - indent(".env.production") >= 16 && indent(".env.testing") - indent(".env") >= 16, "each folder level is indented clearly");
     check([...document.querySelectorAll("#files .file[data-i] .mono")].every((e) => !/[\\/]/.test(e.innerText)), "file entries show the name without the path");
     const repo = q("#files .repo");
     check(repo && repo.innerText.includes("shop-api") && repo.innerText.includes("main"), "the repository is shown with its branch");
@@ -70,6 +74,21 @@
     check(text(".sopsinfo").startsWith("sops "), "the app found sops");
     check(q("#keysDot").className === "dot", "a missing key is flagged");
     await shot("01-start-without-key");
+
+    // Folding a folder hides its files, says how many, and stays folded when the list is drawn again.
+    worker.click();
+    const workerFolded = await until("the folded folder", () => dirRow(/^services[\\/]worker[\\/]/)?.getAttribute("aria-expanded") === "false" && dirRow(/^services[\\/]worker[\\/]/));
+    check(!fileBtn(".env") && !fileBtn(".env.testing"), "a folded folder hides its files");
+    check(workerFolded.querySelector(".count")?.innerText === "2", "a folded folder shows how many files it holds");
+    check(document.activeElement === workerFolded, "the folder keeps the focus after folding");
+    dirRow(/^config[\\/]$/).click();
+    await until("the second folded folder", () => !fileBtn("app.yaml"));
+    await refresh(true);
+    check(!fileBtn(".env") && !fileBtn("app.yaml"), "folded folders stay folded after a refresh");
+    await shot("01b-folders-folded");
+    dirRow(/^config[\\/]/).click();
+    dirRow(/^services[\\/]worker[\\/]/).click();
+    await until("the unfolded folders", () => fileBtn(".env.testing") && fileBtn("app.yaml"));
 
     // The scan bar: shown while a refresh runs (after a short delay, so a quick one doesn't flicker).
     const running = refresh(true);

@@ -24,6 +24,7 @@ const ICONS = {
   alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.1"/>',
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
   shrink: '<path d="M20 4l-7 7M13 5v6h6M4 20l7-7M11 19v-6H5"/>',
+  chevron: '<path d="M7 10l5 5 5-5"/>',
 };
 const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -159,6 +160,12 @@ function loaded(path, d) {
   const text = d.text.replace(/\r\n/g, "\n");
   return { path, ...d, text, origText: text };
 }
+// Folders folded up in the file list, by folder or repository and path. A view
+// preference like the theme, so it lives in localStorage and outlasts restarts.
+const folded = new Set((() => { try { return JSON.parse(localStorage.getItem("foldedDirs")) || []; } catch { return []; } })());
+function saveFolded() {
+  try { localStorage.setItem("foldedDirs", JSON.stringify([...folded])); } catch { /* applies until the app closes */ }
+}
 // Scanning the folder can take a moment in a big project; the file list shows
 // a thin bar meanwhile (after a short delay, see .scanbar in style.css).
 let scans = 0;
@@ -175,24 +182,43 @@ function renderFiles() {
     return `<button class="file s-${f.status} ${cur && cur.path === f.path ? "active" : ""}" data-i="${i}" title="${esc(f.name)}\n${esc(f.note)}${f.format ? ` · ${FORMATS[f.format] || f.format}` : ""}">
       ${ic(icon[f.status])}<span class="mono">${esc(base)}</span>${mark ? `<span class="gs gs-${f.git}" title="${mark[1]}">${mark[0]}</span>` : ""}</button>`;
   };
-  // Files are grouped under their folder, so long paths don't push the
-  // file name out of view. Files directly at the top come first.
-  const section = (entries) => {
-    const groups = new Map();
+  // Files are shown as a tree of their folders, so long paths don't push the
+  // file name out of view. At each level, files come before subfolders.
+  const section = (entries, scope) => {
+    const node = () => ({ dirs: new Map(), files: [] });
+    const top = node();
+    let sep = "/";
     for (const e of entries) {
-      const cut = Math.max(e.path.lastIndexOf("/"), e.path.lastIndexOf("\\"));
-      const dir = cut < 0 ? "" : e.path.slice(0, cut + 1);
-      if (!groups.has(dir)) groups.set(dir, []);
-      groups.get(dir).push({ ...e, base: e.path.slice(cut + 1) });
+      const parts = e.path.split(/[\\/]/);
+      if (e.path.includes("\\")) sep = "\\";
+      const base = parts.pop();
+      let at = top;
+      for (const p of parts) {
+        if (!at.dirs.has(p)) at.dirs.set(p, node());
+        at = at.dirs.get(p);
+      }
+      at.files.push({ ...e, base });
     }
-    const dirs = [...groups.keys()].filter((d) => d).sort((a, b) => a.localeCompare(b));
-    return (groups.get("") || []).map(button).join("") + dirs.map((d) => {
-      // A subfolder listed right under its parent shows only the rest of its path, indented.
-      const parent = dirs.filter((p) => p !== d && d.startsWith(p)).sort((x, y) => y.length - x.length)[0];
-      const label = parent ? d.slice(parent.length) : d;
-      return `<div class="dir mono${parent ? " sub" : ""}" title="${esc(d)}"><bdi>${esc(label)}</bdi></div>` +
-        groups.get(d).map(button).join("");
-    }).join("");
+    const count = (n) => n.files.length + [...n.dirs.values()].reduce((sum, d) => sum + count(d), 0);
+    const holdsOpen = (n) => n.files.some((e) => cur && cur.path === e.f.path) || [...n.dirs.values()].some(holdsOpen);
+    const render = (n, prefix) => n.files.map(button).join("") +
+      [...n.dirs.keys()].sort((a, b) => a.localeCompare(b)).map((name) => {
+        let at = n.dirs.get(name), path = prefix + name + sep;
+        // A folder that holds nothing but one folder shares its row with it ("services/worker/").
+        while (!at.files.length && at.dirs.size === 1) {
+          const [inner, next] = [...at.dirs][0];
+          path += inner + sep;
+          at = next;
+        }
+        const key = `${scope}\n${path}`;
+        const open = !folded.has(key);
+        // A folded folder says how many files it hides, and stands out if the open file is among them.
+        return `<button class="dir${!open && holdsOpen(at) ? " active" : ""}" aria-expanded="${open}" data-dir="${esc(key)}" title="${esc(path)}">` +
+          `${ic("chevron")}<span class="mono"><bdi>${esc(path.slice(prefix.length))}</bdi></span>` +
+          (open ? "" : `<span class="count">${count(at)}</span>`) + `</button>` +
+          (open ? `<div class="kids">${render(at, path)}</div>` : "");
+      }).join("");
+    return render(top, "");
   };
   // Git repositories are the usual home of env files: each gets its own
   // section with its branch. Files outside any repository come first, and a
@@ -201,14 +227,21 @@ function renderFiles() {
   const loose = all.filter((e) => !e.f.repo).map((e) => ({ ...e, path: e.f.name }));
   const repos = (S.repos || []).map((r) => `<div class="repo" title="${esc(r.root)}">${ic("branch")}<span class="rname">${esc(r.name || r.root)}</span>` +
     (r.branch ? `<span class="branch mono" title="Current branch">${esc(r.branch)}</span>` : "") + `</div>` +
-    section(all.filter((e) => e.f.repo === r.root).map((e) => ({ ...e, path: e.f.rel || e.f.name }))));
-  $("#files").innerHTML = section(loose) + repos.join("") +
+    section(all.filter((e) => e.f.repo === r.root).map((e) => ({ ...e, path: e.f.rel || e.f.name })), r.root));
+  $("#files").innerHTML = section(loose, S.folder) + repos.join("") +
     (S.files.length ? "" : `<div class="muted small" style="padding:6px 8px">No SOPS-encrypted files in this folder.</div>`) +
     (S.scanLimited ? `<div class="small limitnote">This folder is too big to search completely. Open a subfolder, or lower the search depth in the settings.</div>` : "") +
     `<button class="file addfile" id="newFile">${ic("plus")}<span>New file</span></button>` +
     `<button class="file addfile" id="addFile">${ic("file")}<span>Open file</span></button>` +
     (S.sops.path ? `<div class="sopsinfo" title="${esc(S.sops.path)}">sops ${esc(S.sops.version)} · ${S.sops.source}</div>` : "");
   $("#files").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => openFile(S.files[b.dataset.i])));
+  $("#files").querySelectorAll("[data-dir]").forEach((b) => (b.onclick = () => {
+    const key = b.dataset.dir;
+    if (!folded.delete(key)) folded.add(key);
+    saveFolded();
+    renderFiles();
+    [...$("#files").querySelectorAll("[data-dir]")].find((d) => d.dataset.dir === key)?.focus();
+  }));
   $("#newFile").onclick = newFileDialog;
   $("#addFile").onclick = async () => {
     const p = await pick("file", "Open SOPS file", S.folder);
