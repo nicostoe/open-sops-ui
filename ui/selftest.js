@@ -86,6 +86,7 @@
     await until("the second folded folder", () => !fileBtn("app.yaml"));
     await refresh(true);
     check(!fileBtn(".env") && !fileBtn("app.yaml"), "folded folders stay folded after a refresh");
+    check((JSON.parse(localStorage.getItem("foldedDirs")) || []).length === 2, "folded folders are remembered for the next start");
     await shot("01b-folders-folded");
     check(q("#foldBtn").title === "Expand all folders", "with every folder folded, the button offers to expand all");
     await click("#foldBtn");
@@ -95,6 +96,7 @@
     check(document.querySelectorAll("#files .dir[aria-expanded=false]").length === 2 && !fileBtn(".env") && q("#foldBtn").title === "Expand all folders", "collapse all folds every folder");
     await click("#foldBtn");
     await until("the unfolded folders", () => fileBtn(".env.testing") && fileBtn("app.yaml"));
+    check(JSON.parse(localStorage.getItem("foldedDirs")).length === 0, "unfolded folders are forgotten again");
 
     // The scan bar: shown while a refresh runs (after a short delay, so a quick one doesn't flicker).
     const running = refresh(true);

@@ -162,9 +162,13 @@ function loaded(path, d) {
   const text = d.text.replace(/\r\n/g, "\n");
   return { path, ...d, text, origText: text };
 }
-// Folders folded up in the file list, by folder or repository and path. Kept
-// only while the app runs, so every start shows the whole tree.
-const folded = new Set();
+// Folders folded up in the file list, by folder or repository and path. A view
+// preference like the theme, so it lives in localStorage and outlasts restarts.
+// Only folded folders are stored: a folder opened for the first time shows unfolded.
+const folded = new Set((() => { try { return JSON.parse(localStorage.getItem("foldedDirs")) || []; } catch { return []; } })());
+function saveFolded() {
+  try { localStorage.setItem("foldedDirs", JSON.stringify([...folded])); } catch { /* applies until the app closes */ }
+}
 // Every folder of the last drawn file list, for "Collapse all", and how many open ones are in view.
 let dirKeys = [], openShown = 0;
 // Scanning the folder can take a moment in a big project; the file list shows
@@ -249,13 +253,15 @@ function renderFiles() {
   fold.title = allFolded ? "Expand all folders" : "Collapse all folders";
   fold.setAttribute("aria-label", fold.title);
   fold.onclick = () => {
-    folded.clear();
-    if (!allFolded) dirKeys.forEach((k) => folded.add(k));
+    // Only this list's folders: folded folders of other projects stay as they are.
+    dirKeys.forEach((k) => (allFolded ? folded.delete(k) : folded.add(k)));
+    saveFolded();
     renderFiles();
   };
   $("#files").querySelectorAll("[data-dir]").forEach((b) => (b.onclick = () => {
     const key = b.dataset.dir;
     if (!folded.delete(key)) folded.add(key);
+    saveFolded();
     renderFiles();
     [...$("#files").querySelectorAll("[data-dir]")].find((d) => d.dataset.dir === key)?.focus();
   }));
