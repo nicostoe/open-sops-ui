@@ -25,6 +25,8 @@ const ICONS = {
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
   shrink: '<path d="M20 4l-7 7M13 5v6h6M4 20l7-7M11 19v-6H5"/>',
   chevron: '<path d="M7 10l5 5 5-5"/>',
+  foldall: '<path d="M7 4l5 5 5-5M7 20l5-5 5 5"/>',
+  unfoldall: '<path d="M7 9l5-5 5 5M7 15l5 5 5-5"/>',
 };
 const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -160,12 +162,11 @@ function loaded(path, d) {
   const text = d.text.replace(/\r\n/g, "\n");
   return { path, ...d, text, origText: text };
 }
-// Folders folded up in the file list, by folder or repository and path. A view
-// preference like the theme, so it lives in localStorage and outlasts restarts.
-const folded = new Set((() => { try { return JSON.parse(localStorage.getItem("foldedDirs")) || []; } catch { return []; } })());
-function saveFolded() {
-  try { localStorage.setItem("foldedDirs", JSON.stringify([...folded])); } catch { /* applies until the app closes */ }
-}
+// Folders folded up in the file list, by folder or repository and path. Kept
+// only while the app runs, so every start shows the whole tree.
+const folded = new Set();
+// Every folder of the last drawn file list, for "Collapse all", and how many open ones are in view.
+let dirKeys = [], openShown = 0;
 // Scanning the folder can take a moment in a big project; the file list shows
 // a thin bar meanwhile (after a short delay, see .scanbar in style.css).
 let scans = 0;
@@ -201,7 +202,7 @@ function renderFiles() {
     }
     const count = (n) => n.files.length + [...n.dirs.values()].reduce((sum, d) => sum + count(d), 0);
     const holdsOpen = (n) => n.files.some((e) => cur && cur.path === e.f.path) || [...n.dirs.values()].some(holdsOpen);
-    const render = (n, prefix) => n.files.map(button).join("") +
+    const render = (n, prefix, shown) => n.files.map(button).join("") +
       [...n.dirs.keys()].sort((a, b) => a.localeCompare(b)).map((name) => {
         let at = n.dirs.get(name), path = prefix + name + sep;
         // A folder that holds nothing but one folder shares its row with it ("services/worker/").
@@ -212,17 +213,22 @@ function renderFiles() {
         }
         const key = `${scope}\n${path}`;
         const open = !folded.has(key);
+        dirKeys.push(key);
+        if (shown && open) openShown++;
+        const inside = render(at, path, shown && open);
         // A folded folder says how many files it hides, and stands out if the open file is among them.
         return `<button class="dir${!open && holdsOpen(at) ? " active" : ""}" aria-expanded="${open}" data-dir="${esc(key)}" title="${esc(path)}">` +
           `${ic("chevron")}<span class="mono"><bdi>${esc(path.slice(prefix.length))}</bdi></span>` +
           (open ? "" : `<span class="count">${count(at)}</span>`) + `</button>` +
-          (open ? `<div class="kids">${render(at, path)}</div>` : "");
+          (open ? `<div class="kids">${inside}</div>` : "");
       }).join("");
-    return render(top, "");
+    return render(top, "", true);
   };
   // Git repositories are the usual home of env files: each gets its own
   // section with its branch. Files outside any repository come first, and a
   // folder without repositories looks exactly as it would without Git.
+  dirKeys = [];
+  openShown = 0;
   const all = S.files.map((f, i) => ({ f, i }));
   const loose = all.filter((e) => !e.f.repo).map((e) => ({ ...e, path: e.f.name }));
   const repos = (S.repos || []).map((r) => `<div class="repo" title="${esc(r.root)}">${ic("branch")}<span class="rname">${esc(r.name || r.root)}</span>` +
@@ -235,10 +241,21 @@ function renderFiles() {
     `<button class="file addfile" id="addFile">${ic("file")}<span>Open file</span></button>` +
     (S.sops.path ? `<div class="sopsinfo" title="${esc(S.sops.path)}">sops ${esc(S.sops.version)} · ${S.sops.source}</div>` : "");
   $("#files").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => openFile(S.files[b.dataset.i])));
+  // One button folds or unfolds every folder: "Expand all" once no open folder is in view, "Collapse all" otherwise.
+  const fold = $("#foldBtn");
+  const allFolded = !openShown;
+  fold.hidden = !dirKeys.length;
+  fold.innerHTML = ic(allFolded ? "unfoldall" : "foldall");
+  fold.title = allFolded ? "Expand all folders" : "Collapse all folders";
+  fold.setAttribute("aria-label", fold.title);
+  fold.onclick = () => {
+    folded.clear();
+    if (!allFolded) dirKeys.forEach((k) => folded.add(k));
+    renderFiles();
+  };
   $("#files").querySelectorAll("[data-dir]").forEach((b) => (b.onclick = () => {
     const key = b.dataset.dir;
     if (!folded.delete(key)) folded.add(key);
-    saveFolded();
     renderFiles();
     [...$("#files").querySelectorAll("[data-dir]")].find((d) => d.dataset.dir === key)?.focus();
   }));

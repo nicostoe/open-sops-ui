@@ -75,6 +75,7 @@
     check(q("#keysDot").className === "dot", "a missing key is flagged");
     await shot("01-start-without-key");
 
+    check(!q("#files .dir[aria-expanded=false]"), "every folder starts unfolded");
     // Folding a folder hides its files, says how many, and stays folded when the list is drawn again.
     worker.click();
     const workerFolded = await until("the folded folder", () => dirRow(/^services[\\/]worker[\\/]/)?.getAttribute("aria-expanded") === "false" && dirRow(/^services[\\/]worker[\\/]/));
@@ -86,8 +87,13 @@
     await refresh(true);
     check(!fileBtn(".env") && !fileBtn("app.yaml"), "folded folders stay folded after a refresh");
     await shot("01b-folders-folded");
-    dirRow(/^config[\\/]/).click();
-    dirRow(/^services[\\/]worker[\\/]/).click();
+    check(q("#foldBtn").title === "Expand all folders", "with every folder folded, the button offers to expand all");
+    await click("#foldBtn");
+    await until("the unfolded folders", () => fileBtn(".env.testing") && fileBtn("app.yaml"));
+    check(q("#foldBtn").title === "Collapse all folders", "with folders open, the button offers to collapse all");
+    await click("#foldBtn");
+    check(document.querySelectorAll("#files .dir[aria-expanded=false]").length === 2 && !fileBtn(".env") && q("#foldBtn").title === "Expand all folders", "collapse all folds every folder");
+    await click("#foldBtn");
     await until("the unfolded folders", () => fileBtn(".env.testing") && fileBtn("app.yaml"));
 
     // The scan bar: shown while a refresh runs (after a short delay, so a quick one doesn't flicker).
