@@ -222,7 +222,33 @@ fn build_version(context: &tauri::Context) -> String {
         .unwrap_or_else(|| context.package_info().version.to_string())
 }
 
+/// Whether to switch off WebKitGTK's DMA-BUF renderer. With NVIDIA's driver it
+/// leaks a GPU fence (`sync_file`) descriptor now and then; after some hours the
+/// page process reaches its limit of open files and freezes at full CPU. The
+/// fallback costs little for a page this simple. Only with NVIDIA, so other
+/// systems keep the faster path, and never against a value the user set.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn disable_dmabuf_renderer(
+    nvidia_driver_loaded: bool,
+    user_value: Option<&std::ffi::OsStr>,
+) -> bool {
+    nvidia_driver_loaded && user_value.is_none()
+}
+
+/// Applies `disable_dmabuf_renderer`. Must run before any thread starts: WebKit
+/// reads the variable when it creates the page process.
+#[cfg(target_os = "linux")]
+fn apply_webkit_workarounds() {
+    const VAR: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+    let nvidia = Path::new("/proc/driver/nvidia").exists();
+    if disable_dmabuf_renderer(nvidia, std::env::var_os(VAR).as_deref()) {
+        std::env::set_var(VAR, "1");
+    }
+}
+
 fn main() {
+    #[cfg(target_os = "linux")]
+    apply_webkit_workarounds();
     let context = tauri::generate_context!();
     let version = build_version(&context);
     let exe = std::env::current_exe().expect("the app's own path is unknown");
@@ -302,6 +328,19 @@ mod tests {
             "dev builds have no release page"
         );
         assert_eq!(release_url("v1.0.0/../../evil"), None);
+    }
+
+    /// NVIDIA's driver leaks GPU fences through WebKit's DMA-BUF renderer until
+    /// the window freezes; that renderer is switched off there, and only there.
+    #[test]
+    fn dmabuf_renderer_is_off_with_nvidia_only() {
+        use std::ffi::OsStr;
+        assert!(disable_dmabuf_renderer(true, None));
+        assert!(!disable_dmabuf_renderer(false, None), "other GPUs keep it");
+        assert!(
+            !disable_dmabuf_renderer(true, Some(OsStr::new("0"))),
+            "the user's own setting wins"
+        );
     }
 
     /// A sops lying next to an AppImage file must never be picked up.
