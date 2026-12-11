@@ -532,16 +532,19 @@
     check(q("#themeSel").value === "dark", "the settings show the chosen theme when opened again");
 
     // A release list with a newer stable release, a newer pre-release and a
-    // draft. Which one counts depends on this build: CI builds are pre-releases.
+    // draft. Which one counts depends on this build: CI builds are pre-releases,
+    // release builds may be either. Every version here must stay above any
+    // version this app will be built as, or the release build of that version
+    // finds nothing newer.
     check(q("#updateBtn").hidden, "no notice while there is nothing newer");
     const feed = [
       { tag_name: "v9.9.9", prerelease: false, draft: true, body: "draft" },
-      { tag_name: "v9.0.0-beta.1", prerelease: true, draft: false, body: "### Features\n\n- Faster startup\n- <img src=x onerror=alert(1)>" },
-      { tag_name: "v1.2.0", prerelease: false, draft: false, body: "### Features\n\n- Faster startup ([abc1234](https://example.invalid))\n\n**Full changelog:** https://example.invalid" },
+      { tag_name: "v9.2.0-beta.1", prerelease: true, draft: false, body: "### Features\n\n- Faster startup\n- <img src=x onerror=alert(1)>" },
+      { tag_name: "v9.1.0", prerelease: false, draft: false, body: "### Features\n\n- Faster startup ([abc1234](https://example.invalid))\n\n**Full changelog:** https://example.invalid" },
     ];
     await call("setReleases", { releases: feed });
     const onPrerelease = S.version.includes("-");
-    const expected = onPrerelease ? "v9.0.0-beta.1" : "v1.2.0";
+    const expected = onPrerelease ? "v9.2.0-beta.1" : "v9.1.0";
     q("#updChk").click();
     await until("update checks off", () => S.settings.checkUpdates === false);
     check(q("#updateBtn").hidden, "turning update checks off hides the notice");
