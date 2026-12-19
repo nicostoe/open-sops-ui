@@ -1814,6 +1814,11 @@ impl App {
         if !secrets.is_empty() {
             env.push(("SOPS_AGE_KEY", secrets));
         }
+        // A file or a .sops.yaml names the Vault server that sops sends the
+        // user's token to, so only servers the user allows are contacted.
+        if std::env::var_os("SOPS_HC_VAULT_ALLOWLIST").is_none() {
+            env.push(("SOPS_HC_VAULT_ALLOWLIST", "none".to_string()));
+        }
         env.extend(extra_env.iter().cloned());
         run(Path::new(path), args, &env, cwd, stdin).map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
