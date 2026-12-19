@@ -33,6 +33,10 @@ The app is a front end for the `sops` command line tool. It finds files by their
 
 Keys come from the default `keys.txt`, from other key files, or are pasted for the session.
 
+### HashiCorp Vault / OpenBao
+
+A SOPS file or `.sops.yaml` names the Vault server that `sops` sends your Vault token to, so the app lets `sops` contact none. To use your own server, start the app with `SOPS_HC_VAULT_ALLOWLIST` set to it, for example `https://vault.example.com:8200/`. This protection needs `sops` 3.13.0 or newer; the `-with-sops` packages include it.
+
 ## Install
 
 1. Download a package from the [releases page](https://github.com/nicostoe/open-sops-ui/releases): `.deb`, `.rpm` or `.AppImage` for Linux, `.dmg` for macOS, `.msi` or `-setup.exe` for Windows.
