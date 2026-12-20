@@ -2,17 +2,16 @@ name: Release
 
 # Publishes a release with packages for every platform, in one of two ways:
 #
-# - From the Actions tab: "Release" → "Run workflow" on main, choosing beta or
-#   stable. Versions come from the tags alone (scripts/next-release.sh): a
-#   beta releases the current main as the next v<version>-beta.N, where the
-#   bump (patch, minor, major) picks the version after the latest stable
-#   release; stable promotes the commit of the latest beta, or releases the
-#   current main with the bump if no beta is newer than the latest release.
+# - From the Actions tab: "Release" → "Run workflow" on main, choosing stable
+#   or rc. Versions come from the tags alone (scripts/next-release.sh): both
+#   release the current main, stable as v<version>, rc as the next
+#   v<version>-rc.N, where the bump (patch, minor, major) picks the version
+#   after the latest stable release.
 #   The app is built and tested at that commit with the release's version,
 #   and only then is the tag created and the release published, so a failed
 #   build leaves no tag. Nothing is released unless someone starts it: pull
 #   requests and pushes to main only build.
-# - By pushing a tag like v0.2.0. A tag with a suffix, like v0.2.0-beta.1,
+# - By pushing a tag like v0.2.0. A tag with a suffix, like v0.2.0-rc.1,
 #   publishes a pre-release.
 on:
   push:
@@ -20,12 +19,12 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "beta: main as the next pre-release. stable: promote the latest beta, or release main if there is none."
+        description: "stable: a release. rc: a release candidate (pre-release)."
         type: choice
-        options: [beta, stable]
-        default: beta
+        options: [stable, rc]
+        default: stable
       bump:
-        description: "What comes after the latest stable release (1.1.0 → patch 1.1.1, minor 1.2.0, major 2.0.0). Betas already further along carry on; stable promotes them."
+        description: "What comes after the latest release (1.1.0 → patch 1.1.1, minor 1.2.0, major 2.0.0)"
         type: choice
         options: [patch, minor, major]
         default: patch
@@ -37,7 +36,7 @@ on:
 permissions:
   contents: read
 
-# One release at a time, so two runs can't pick the same beta number.
+# One release at a time, so two runs can't pick the same candidate number.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -55,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the tags, to find the next beta number
+          fetch-depth: 0 # the tags, to find the next version
 
       - name: Work out the tag
         id: tag
@@ -85,7 +84,7 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::$TAG isn't a version tag like v1.2.0 or v1.2.0-beta.1."
+            echo "::error::$TAG isn't a version tag like v1.2.0 or v1.2.0-rc.1."
             exit 1
           fi
 
@@ -160,6 +159,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           flags=()
-          # A suffix after the version (v1.2.3-beta.1) marks a pre-release.
+          # A suffix after the version (v1.2.3-rc.1) marks a pre-release.
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"

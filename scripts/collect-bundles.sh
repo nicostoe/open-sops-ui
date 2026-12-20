@@ -5,8 +5,8 @@
 # Tauri names most packages after the plain x.y.z from tauri.conf.json, so
 # every pre-release of 1.2.0 would download as Open-SOPS-UI_1.2.0_amd64.AppImage.
 # With OPEN_SOPS_UI_VERSION set (scripts/version.sh), the copies carry the full
-# version instead: Open-SOPS-UI_1.2.0-beta.4_amd64.AppImage. The .rpm already
-# has it in its release field (Open-SOPS-UI-1.2.0-0.beta.4.x86_64.rpm) and is
+# version instead: Open-SOPS-UI_1.2.0-rc.4_amd64.AppImage. The .rpm already
+# has it in its release field (Open-SOPS-UI-1.2.0-0.rc.4.x86_64.rpm) and is
 # left as it is. Only the file name changes; the package metadata doesn't.
 #
 # Usage: scripts/collect-bundles.sh <rust-target-triple> <out-dir> [suffix]
