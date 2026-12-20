@@ -13,7 +13,7 @@ trap 'rm -rf "$work"' EXIT
 bundle="$work/bundle"
 mkdir -p "$bundle"/{deb,rpm,appimage,dmg,msi,nsis}
 touch "$bundle/deb/Open SOPS UI_1.2.0_amd64.deb" \
-      "$bundle/rpm/Open SOPS UI-1.2.0-0.beta.4.x86_64.rpm" \
+      "$bundle/rpm/Open SOPS UI-1.2.0-0.rc.4.x86_64.rpm" \
       "$bundle/appimage/Open SOPS UI_1.2.0_amd64.AppImage" \
       "$bundle/dmg/Open SOPS UI_1.2.0_aarch64.dmg" \
       "$bundle/msi/Open SOPS UI_1.2.0_x64_en-US.msi" \
@@ -36,16 +36,16 @@ expect() { # <what> <actual> <expected...>
 }
 
 for COMPAT in "" 42; do
-expect "a pre-release carries its full version" "$(collect 1.2.0-beta.4 "$work/pre" -with-sops)" \
-  "Open-SOPS-UI-1.2.0-0.beta.4.x86_64-with-sops.rpm" \
-  "Open-SOPS-UI_1.2.0-beta.4_aarch64-with-sops.dmg" \
-  "Open-SOPS-UI_1.2.0-beta.4_amd64-with-sops.AppImage" \
-  "Open-SOPS-UI_1.2.0-beta.4_amd64-with-sops.deb" \
-  "Open-SOPS-UI_1.2.0-beta.4_x64-setup-with-sops.exe" \
-  "Open-SOPS-UI_1.2.0-beta.4_x64_en-US-with-sops.msi"
+expect "a pre-release carries its full version" "$(collect 1.2.0-rc.4 "$work/pre" -with-sops)" \
+  "Open-SOPS-UI-1.2.0-0.rc.4.x86_64-with-sops.rpm" \
+  "Open-SOPS-UI_1.2.0-rc.4_aarch64-with-sops.dmg" \
+  "Open-SOPS-UI_1.2.0-rc.4_amd64-with-sops.AppImage" \
+  "Open-SOPS-UI_1.2.0-rc.4_amd64-with-sops.deb" \
+  "Open-SOPS-UI_1.2.0-rc.4_x64-setup-with-sops.exe" \
+  "Open-SOPS-UI_1.2.0-rc.4_x64_en-US-with-sops.msi"
 
 expect "a release keeps x.y.z" "$(collect 1.2.0 "$work/release")" \
-  "Open-SOPS-UI-1.2.0-0.beta.4.x86_64.rpm" \
+  "Open-SOPS-UI-1.2.0-0.rc.4.x86_64.rpm" \
   "Open-SOPS-UI_1.2.0_aarch64.dmg" \
   "Open-SOPS-UI_1.2.0_amd64.AppImage" \
   "Open-SOPS-UI_1.2.0_amd64.deb" \
@@ -53,7 +53,7 @@ expect "a release keeps x.y.z" "$(collect 1.2.0 "$work/release")" \
   "Open-SOPS-UI_1.2.0_x64_en-US.msi"
 
 expect "without a version, names stay as Tauri made them" "$(collect "" "$work/plain")" \
-  "Open-SOPS-UI-1.2.0-0.beta.4.x86_64.rpm" \
+  "Open-SOPS-UI-1.2.0-0.rc.4.x86_64.rpm" \
   "Open-SOPS-UI_1.2.0_aarch64.dmg" \
   "Open-SOPS-UI_1.2.0_amd64.AppImage" \
   "Open-SOPS-UI_1.2.0_amd64.deb" \

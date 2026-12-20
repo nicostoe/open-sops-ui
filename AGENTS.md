@@ -12,14 +12,14 @@ A Tauri 2 desktop app for SOPS-encrypted files (env, YAML, JSON, INI and plain t
 - `ui/selftest.js` and `src-tauri/src/ui_test.rs`: the scripted UI self-test. With `OPEN_SOPS_UI_SELFTEST=<folder>` set, the app clicks through itself, takes screenshots and exits. Inactive otherwise.
 - `ui-tests/selftest.mjs`: runs that test against a binary with throwaway folders and checks the files on disk. Plain Node, no dependencies.
 - `.github/workflows/build.yml`: on pull requests, pushes to `main`, weekly, and called by the release workflow. Jobs: `build` (tests, packages, smoke test and UI test per platform), `distros` (packages installed and UI-tested in distribution containers), `os-versions` (UI test on the older macOS runners), `screenshots` (one artifact with every platform's pictures), `required` ("All checks passed", the single check the ruleset for `main` requires).
-- `.github/workflows/release.yml`: started from the Actions tab (`beta` with a `patch`/`minor`/`major` bump, or `stable`), or by a pushed `v*` tag. Calls `build.yml`, then publishes a GitHub release. A tag with a `-suffix` becomes a pre-release. From the Actions tab, `scripts/next-release.sh` picks the tag and commit from the existing tags alone: a beta is the next `-beta.N` of `main` (the bump picks the version after the latest stable release; betas already further along carry on), stable promotes the latest beta's commit and refuses without one. The build gets that commit and tag (`build.yml` inputs `ref` and `tag`; `version.sh` reads `RELEASE_TAG`), and the tag is created only after the build passed, so a failed build leaves no tag. `scripts/test-next-release.sh` checks the numbering against throwaway tags.
+- `.github/workflows/release.yml`: started from the Actions tab (`stable` or `rc`, with a `patch`/`minor`/`major` bump), or by a pushed `v*` tag. Calls `build.yml`, then publishes a GitHub release. A tag with a `-suffix` becomes a pre-release. From the Actions tab, `scripts/next-release.sh` picks the tag from the existing tags alone and takes the current `main`. The build gets that commit and tag (`build.yml` inputs `ref` and `tag`; `version.sh` reads `RELEASE_TAG`), and the tag is created only after the build passed, so a failed build leaves no tag. `scripts/test-next-release.sh` checks the numbering against throwaway tags.
 - `.github/workflows/audit.yml`: weekly `cargo audit` and `npm audit`.
 - `scripts/fetch-sops.sh`: downloads the pinned sops into `vendor/sops/` (git-ignored) and verifies it with cosign and SHA-256. The `SOPS_VERSION` line carries a Renovate comment; keep its format, `renovate.json` matches it with a regex.
 - `scripts/smoke-test.sh`: installs the built package and runs `open-sops-ui --self-check` (CI only; it installs the app).
 - `scripts/ui-test.sh`, `scripts/distro-test.sh`: run the UI test, on a runner or inside a distribution container.
 - `scripts/version.sh`: the build's version from the tag (or `<next-release.sh dev>-dev.<run>` in other CI runs). Sets `OPEN_SOPS_UI_VERSION`, which is compiled into the app, and writes `src-tauri/tauri.version.conf.json` (git-ignored) with the plain x.y.z, the MSI version and the rpm release for `tauri build --config`.
 - `cliff.toml`, `scripts/release-notes.sh`: release notes from commit messages, opened by the annotated tag's message if it says more than the tag name. The release workflow attaches them to each release; every CI run on Linux shows the preview for the next one on its summary page, and `scripts/test-release-notes.sh` checks them against throwaway tags.
-- `scripts/collect-bundles.sh`, `scripts/ci-annotate.sh`: CI helpers for package names and public failure annotations. `collect-bundles.sh` puts the full version from `OPEN_SOPS_UI_VERSION` into the file names (`Open-SOPS-UI_1.2.0-beta.4_amd64.AppImage`), because Tauri only knows the plain x.y.z; `scripts/test-collect-bundles.sh` checks the names.
+- `scripts/collect-bundles.sh`, `scripts/ci-annotate.sh`: CI helpers for package names and public failure annotations. `collect-bundles.sh` puts the full version from `OPEN_SOPS_UI_VERSION` into the file names (`Open-SOPS-UI_1.2.0-rc.4_amd64.AppImage`), because Tauri only knows the plain x.y.z; `scripts/test-collect-bundles.sh` checks the names.
 - `app-icon.svg`: icon source. Regenerate with `npx tauri icon app-icon.svg`, then delete `src-tauri/icons/android` and `ios`.
 
 ## Commands
@@ -69,18 +69,19 @@ Tauri can't cross-compile: each system's packages are built on that system, in C
 
 ## Releasing
 
-Nothing is released unless someone starts it; every stable release starts as a beta. Actions → Release → Run workflow on `main`:
+Nothing is released unless someone starts it. Actions → Release → Run workflow on `main`:
 
-| Channel | Bump | Result (latest stable `v1.1.0`) |
+| Channel | Bump | Result (latest release `v1.1.0`) |
 | --- | --- | --- |
-| `beta` | `patch` (default) | `main` as `v1.1.1-beta.1`, then `-beta.2`, … |
-| `beta` | `minor` / `major` | `v1.2.0-beta.1` / `v2.0.0-beta.1`; later betas carry on with that version |
-| `stable` | – | the latest beta's commit as `v1.2.0`; refused without a newer beta |
+| `stable` | `patch` (default) / `minor` / `major` | `main` as `v1.1.1` / `v1.2.0` / `v2.0.0` |
+| `rc` | the same | `main` as `v1.1.1-rc.1`, then `-rc.2`, …: a pre-release |
 
-- The optional `intro` input becomes the annotated tag's message, which opens the release notes. The notes list `feat:`, `fix:` and `[renovate]` commits since the previous tag (a stable release: since the previous stable one, betas included). Preview them with `scripts/release-notes.sh`.
+If a release candidate of a higher version than the bump says is already out, both channels carry on with that version.
+
+- The optional `intro` input becomes the annotated tag's message, which opens the release notes. The notes list `feat:`, `fix:` and `[renovate]` commits since the previous tag (a stable release: since the previous stable one, release candidates included). Preview them with `scripts/release-notes.sh`.
 - Pushing a tag by hand still works (`git tag -a v2.0.0 -m v2.0.0 -m "Intro." && git push origin v2.0.0`); a `-suffix` makes a pre-release.
 - Every release carries both package variants (with and without `sops`) and `SHA256SUMS.txt`.
-- Packages keep the plain `x.y.z`. Where a format has a field for it, the pre-release goes there: the `.rpm` release (`1.1.0-0.beta.1`, so `dnf` sorts betas before the release) and the `.msi`'s fourth number (a label only; Windows compares three). Installing a newer beta `.deb` over one of the same base version may need `sudo apt install --reinstall ./file.deb`.
+- Packages keep the plain `x.y.z`. Where a format has a field for it, the pre-release goes there: the `.rpm` release (`1.1.0-0.rc.1`, so `dnf` sorts release candidates before the release) and the `.msi`'s fourth number (a label only; Windows compares three). Installing a newer release candidate `.deb` over one of the same base version may need `sudo apt install --reinstall ./file.deb`.
 - The workflow pushes the tag with its own `GITHUB_TOKEN`, which doesn't start further workflows; that's why the same run publishes the release. A ruleset protecting tags would need a bypass for GitHub Actions.
 
 ## Dependencies
