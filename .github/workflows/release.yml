@@ -6,7 +6,8 @@ name: Release
 #   stable. Versions come from the tags alone (scripts/next-release.sh): a
 #   beta releases the current main as the next v<version>-beta.N, where the
 #   bump (patch, minor, major) picks the version after the latest stable
-#   release; stable promotes the commit of the latest beta, and needs one.
+#   release; stable promotes the commit of the latest beta, or releases the
+#   current main with the bump if no beta is newer than the latest release.
 #   The app is built and tested at that commit with the release's version,
 #   and only then is the tag created and the release published, so a failed
 #   build leaves no tag. Nothing is released unless someone starts it: pull
@@ -19,12 +20,12 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "beta: main as the next pre-release. stable: promote the latest beta."
+        description: "beta: main as the next pre-release. stable: promote the latest beta, or release main if there is none."
         type: choice
         options: [beta, stable]
         default: beta
       bump:
-        description: "For a beta: what comes after the latest stable release (1.1.0 → patch 1.1.1, minor 1.2.0, major 2.0.0). Betas already further along carry on."
+        description: "What comes after the latest stable release (1.1.0 → patch 1.1.1, minor 1.2.0, major 2.0.0). Betas already further along carry on; stable promotes them."
         type: choice
         options: [patch, minor, major]
         default: patch

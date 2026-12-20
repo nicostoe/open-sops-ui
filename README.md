@@ -93,7 +93,7 @@ npm run dev
 cargo test -p open-sops-ui-core
 ```
 
-CI builds and tests every pull request on all platforms, including a UI test that clicks through the real app. Releases are started from the Actions tab: a beta first, then the stable release. Renovate keeps dependencies current. [AGENTS.md](AGENTS.md) describes the architecture, tests and release process in detail.
+CI builds and tests every pull request on all platforms, including a UI test that clicks through the real app. Releases are started from the Actions tab, as a beta or directly as a stable release. Renovate keeps dependencies current. [AGENTS.md](AGENTS.md) describes the architecture, tests and release process in detail.
 
 ## License
 

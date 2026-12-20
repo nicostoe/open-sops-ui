@@ -2,8 +2,8 @@
 # Checks scripts/next-release.sh against throwaway tags in a temporary clone:
 # the first beta after a stable release follows the chosen bump, later betas
 # count up (numerically, past gaps), a bigger bump moves on to a new version,
-# stable promotes the commit of the latest beta and needs one, and dev builds
-# get the version being worked on.
+# stable promotes the commit of the latest beta, or releases the current one
+# if there is none, and dev builds get the version being worked on.
 #
 # Usage: scripts/test-next-release.sh
 set -euo pipefail
@@ -33,14 +33,16 @@ expect() {
 # No tags at all: the version in tauri.conf.json, for dev builds only.
 conf="$(sed -n 's/^  "version": "\([0-9.]*\)",$/\1/p' src-tauri/tauri.conf.json)"
 expect "$conf" dev
-expect "refused: *Release a beta first*" stable
+expect "v0.0.1 $(git rev-parse HEAD)" stable
 
 git tag v998.9.9                     # an older release
 git tag -a v999.1.0 -m v999.1.0      # the latest release
 git tag v999.0.5-beta.3              # betas of older versions don't count
 head="$(commit "Work after the release")"
 expect "999.1.1" dev
-expect "refused: *newer than v999.1.0*" stable
+expect "v999.1.1 $head" stable
+expect "v999.2.0 $head" stable minor
+expect "v1000.0.0 $head" stable major
 expect "v999.1.1-beta.1 $head" beta
 expect "v999.1.1-beta.1 $head" beta patch
 expect "v999.2.0-beta.1 $head" beta minor
@@ -68,7 +70,7 @@ expect "v999.2.0 $head" stable
 
 git tag v999.2.0 "$head"
 expect "999.2.1" dev
-expect "refused: *newer than v999.2.0*" stable
+expect "v999.2.1 $head" stable
 expect "v999.2.1-beta.1 $head" beta
 
 echo "next release test passed"

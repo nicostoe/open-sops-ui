@@ -12,7 +12,7 @@ A Tauri 2 desktop app for SOPS-encrypted files (env, YAML, JSON, INI and plain t
 - `ui/selftest.js` and `src-tauri/src/ui_test.rs`: the scripted UI self-test. With `OPEN_SOPS_UI_SELFTEST=<folder>` set, the app clicks through itself, takes screenshots and exits. Inactive otherwise.
 - `ui-tests/selftest.mjs`: runs that test against a binary with throwaway folders and checks the files on disk. Plain Node, no dependencies.
 - `.github/workflows/build.yml`: on pull requests, pushes to `main`, weekly, and called by the release workflow. Jobs: `build` (tests, packages, smoke test and UI test per platform), `distros` (packages installed and UI-tested in distribution containers), `os-versions` (UI test on the older macOS runners), `screenshots` (one artifact with every platform's pictures), `required` ("All checks passed", the single check the ruleset for `main` requires).
-- `.github/workflows/release.yml`: started from the Actions tab (`beta` with a `patch`/`minor`/`major` bump, or `stable`), or by a pushed `v*` tag. Calls `build.yml`, then publishes a GitHub release. A tag with a `-suffix` becomes a pre-release. From the Actions tab, `scripts/next-release.sh` picks the tag and commit from the existing tags alone: a beta is the next `-beta.N` of `main` (the bump picks the version after the latest stable release; betas already further along carry on), stable promotes the latest beta's commit and refuses without one. The build gets that commit and tag (`build.yml` inputs `ref` and `tag`; `version.sh` reads `RELEASE_TAG`), and the tag is created only after the build passed, so a failed build leaves no tag. `scripts/test-next-release.sh` checks the numbering against throwaway tags.
+- `.github/workflows/release.yml`: started from the Actions tab (`beta` with a `patch`/`minor`/`major` bump, or `stable`), or by a pushed `v*` tag. Calls `build.yml`, then publishes a GitHub release. A tag with a `-suffix` becomes a pre-release. From the Actions tab, `scripts/next-release.sh` picks the tag and commit from the existing tags alone: a beta is the next `-beta.N` of `main` (the bump picks the version after the latest stable release; betas already further along carry on), stable promotes the latest beta's commit, or takes `main` with the chosen bump if no beta is newer than the latest stable release. The build gets that commit and tag (`build.yml` inputs `ref` and `tag`; `version.sh` reads `RELEASE_TAG`), and the tag is created only after the build passed, so a failed build leaves no tag. `scripts/test-next-release.sh` checks the numbering against throwaway tags.
 - `.github/workflows/audit.yml`: weekly `cargo audit` and `npm audit`.
 - `scripts/fetch-sops.sh`: downloads the pinned sops into `vendor/sops/` (git-ignored) and verifies it with cosign and SHA-256. The `SOPS_VERSION` line carries a Renovate comment; keep its format, `renovate.json` matches it with a regex.
 - `scripts/smoke-test.sh`: installs the built package and runs `open-sops-ui --self-check` (CI only; it installs the app).
@@ -69,13 +69,14 @@ Tauri can't cross-compile: each system's packages are built on that system, in C
 
 ## Releasing
 
-Nothing is released unless someone starts it; every stable release starts as a beta. Actions → Release → Run workflow on `main`:
+Nothing is released unless someone starts it; a beta first is optional. Actions → Release → Run workflow on `main`:
 
 | Channel | Bump | Result (latest stable `v1.1.0`) |
 | --- | --- | --- |
 | `beta` | `patch` (default) | `main` as `v1.1.1-beta.1`, then `-beta.2`, … |
 | `beta` | `minor` / `major` | `v1.2.0-beta.1` / `v2.0.0-beta.1`; later betas carry on with that version |
-| `stable` | – | the latest beta's commit as `v1.2.0`; refused without a newer beta |
+| `stable` | – | with a newer beta: its commit as `v1.2.0` (later commits on `main` wait for the next release) |
+| `stable` | `patch` / `minor` / `major` | without one: `main` as `v1.1.1` / `v1.2.0` / `v2.0.0` |
 
 - The optional `intro` input becomes the annotated tag's message, which opens the release notes. The notes list `feat:`, `fix:` and `[renovate]` commits since the previous tag (a stable release: since the previous stable one, betas included). Preview them with `scripts/release-notes.sh`.
 - Pushing a tag by hand still works (`git tag -a v2.0.0 -m v2.0.0 -m "Intro." && git push origin v2.0.0`); a `-suffix` makes a pre-release.

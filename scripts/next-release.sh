@@ -7,10 +7,11 @@
 #       after v1.1.0, patch is 1.1.1, minor 1.2.0, major 2.0.0. If betas of
 #       that version (or a higher one) are already out, it's their next
 #       number: v1.1.1-beta.1, then v1.1.1-beta.2, ... Default: patch.
-#   next-release.sh stable
-#       The stable release of the version in beta, at the commit of its latest
-#       beta: stable promotes what was tried, not whatever is newest. Refused
-#       while no beta is newer than the latest stable release.
+#   next-release.sh stable [patch|minor|major]
+#       With a beta newer than the latest stable release: that version, at the
+#       commit of its latest beta, so what was tried gets released. Without
+#       one: the current commit, as the version after the latest stable
+#       release that the bump says.
 #   next-release.sh dev
 #       The version being worked on, for builds that aren't releases: the
 #       version in beta, or else the next patch. Without any release tags
@@ -73,10 +74,8 @@ case "$channel" in
     ;;
   stable)
     if [ -z "$in_beta" ]; then
-      since="the last release"
-      [ -z "$latest" ] || since="v$(dots "$latest")"
-      echo "next-release.sh: no beta is newer than $since. Release a beta first." >&2
-      exit 1
+      echo "v$(dots "$(next_after "${latest:-0 0 0}" "$bump")") $(git rev-parse HEAD)"
+      exit 0
     fi
     tag="v$(dots "$in_beta")"
     echo "$tag $(git rev-parse "$tag-beta.$(last_beta "$in_beta")^{commit}")"
