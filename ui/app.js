@@ -1033,12 +1033,16 @@ $("#recBtn").onclick = recipientsDialog;
 $("#newFile").onclick = newFileDialog;
 $("#addFile").onclick = async () => {
   const p = await pick("file", "Open SOPS file", S.folder);
-  if (!p) return;
-  try {
-    setState(await api("addFile", { path: p }));
-    openFile(S.files.find((f) => f.path === p));
-  } catch (e) { fail(e); }
+  if (p) addFile(p);
 };
+async function addFile(path) {
+  try {
+    setState(await api("addFile", { path }));
+    await openFile(S.files.find((f) => f.path === path));
+    // Files from elsewhere are last in the list, often below the visible part.
+    $("#files .file.active")?.scrollIntoView({ block: "nearest" });
+  } catch (e) { fail(e); }
+}
 async function openFolder(path) {
   try { cur = null; renderEditor(); setState(await scanning(api("setFolder", { path }))); } catch (e) { fail(e); }
 }

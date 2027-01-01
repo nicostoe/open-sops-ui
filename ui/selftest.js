@@ -374,7 +374,8 @@
 
     // A single file from elsewhere gets a section of its own, without Git information.
     check(!q("#files .outside"), "without files from elsewhere there is no section for them");
-    setState(await api("addFile", { path: fx.outside }));
+    await addFile(fx.outside);
+    check(cur?.path === fx.outside && rect("#files .file.active").bottom <= rect("#files").bottom + 1, "the file opens and is scrolled into view");
     const outside = q("#files .outside");
     check(outside?.innerText.includes("Outside this folder") && !outside.querySelector(".branch"), "a file from elsewhere is listed under its own heading, without a branch");
     check(document.querySelectorAll("#files .repo:not(.outside)").length === 1, "its repository gets no section");
@@ -384,6 +385,8 @@
     await shot("13a-outside-file");
     setState(await api("setFolder", { path: S.folder }));
     check(!q("#files .outside"), "opening a folder clears the section");
+    fileBtn(".env.production").click();
+    await until("the project's file again", () => cur && cur.path.endsWith(".env.production") && q("#editor .row"));
 
     // A new encrypted file, created from the sidebar.
     await click("#newFile");
