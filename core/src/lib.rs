@@ -2120,6 +2120,8 @@ impl App {
             // file's to notice changes made outside the app, such as a git pull.
             "rev": file.rev,
             "repo": root.as_ref().map(|r| r.to_string_lossy().into_owned()),
+            // Added with "Open file" or created elsewhere, not part of the open folder.
+            "outside": !file.path.starts_with(&self.folder),
             // Path inside the repository; the file list groups by it.
             "rel": root.as_ref().and_then(|r| file.path.strip_prefix(r).ok()).map(|p| p.to_string_lossy().into_owned()),
             "git": git.map(GitState::as_str),

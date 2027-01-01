@@ -141,6 +141,7 @@ function setState(s) {
   $("#folderBtn").title = `Open folder\n${S.folder}`;
   $("#versions").innerHTML = `<span>Open SOPS UI ${esc(S.version)}</span>` +
     (S.sops.path ? `<span class="sopsinfo" title="${esc(S.sops.path)}">sops ${esc(S.sops.version)} · ${S.sops.source}</span>` : "");
+  $("#newFile").disabled = $("#addFile").disabled = false; // both need the folder
   const hasKey = S.keys.some((k) => k.pubs.length);
   $("#keysDot").className = hasKey ? "" : "dot";
   const banner = $("#banner");
@@ -186,7 +187,7 @@ function renderFiles() {
   const icon = { ok: "lock", locked: "lock", missing: "file", unreadable: "file" };
   const gitMark = { modified: ["M", "Changed since the last commit"], new: ["N", "Not committed yet"] };
   const button = ({ f, i, base }) => {
-    const mark = gitMark[f.git];
+    const mark = !f.outside && gitMark[f.git];
     return `<button class="file s-${f.status} ${cur && cur.path === f.path ? "active" : ""}" data-i="${i}" title="${esc(f.name)}\n${esc(f.note)}${f.format ? ` · ${FORMATS[f.format] || f.format}` : ""}">
       ${ic(icon[f.status])}<span class="mono">${esc(base)}</span>${mark ? `<span class="gs gs-${f.git}" title="${mark[1]}">${mark[0]}</span>` : ""}</button>`;
   };
@@ -233,17 +234,23 @@ function renderFiles() {
   };
   // Git repositories are the usual home of env files: each gets its own
   // section with its branch. Files outside any repository come first, and a
-  // folder without repositories looks exactly as it would without Git.
+  // folder without repositories looks exactly as it would without Git. Files
+  // from outside the open folder come last, in a section of their own with
+  // their full path and without Git information.
   dirKeys = [];
   openShown = 0;
   const all = S.files.map((f, i) => ({ f, i }));
-  const loose = all.filter((e) => !e.f.repo).map((e) => ({ ...e, path: e.f.name }));
-  const repos = (S.repos || []).map((r) => `<div class="repo" title="${esc(r.root)}">${ic("branch")}<span class="rname">${esc(r.name || r.root)}</span>` +
+  const here = all.filter((e) => !e.f.outside);
+  const outside = all.filter((e) => e.f.outside).map((e) => ({ ...e, path: e.f.path }));
+  const loose = here.filter((e) => !e.f.repo).map((e) => ({ ...e, path: e.f.name }));
+  const repos = (S.repos || []).filter((r) => here.some((e) => e.f.repo === r.root)).map((r) => `<div class="repo" title="${esc(r.root)}">${ic("branch")}<span class="rname">${esc(r.name || r.root)}</span>` +
     (r.branch ? `<span class="branch mono" title="Current branch">${esc(r.branch)}</span>` : "") + `</div>` +
-    section(all.filter((e) => e.f.repo === r.root).map((e) => ({ ...e, path: e.f.rel || e.f.name })), r.root));
+    section(here.filter((e) => e.f.repo === r.root).map((e) => ({ ...e, path: e.f.rel || e.f.name })), r.root));
   $("#files").innerHTML = section(loose, S.folder) + repos.join("") +
-    (S.files.length ? "" : `<div class="muted small" style="padding:6px 8px">No SOPS-encrypted files in this folder.</div>`) +
-    (S.scanLimited ? `<div class="small limitnote">This folder is too big to search completely. Open a subfolder, or lower the search depth in the settings.</div>` : "");
+    (here.length ? "" : `<div class="muted small" style="padding:6px 8px">No SOPS-encrypted files in this folder.</div>`) +
+    (S.scanLimited ? `<div class="small limitnote">This folder is too big to search completely. Open a subfolder, or lower the search depth in the settings.</div>` : "") +
+    (outside.length ? `<div class="repo outside" title="Opened one by one. They leave the list when you open another folder or restart the app.">` +
+      `${ic("file")}<span class="rname">Outside this folder</span></div>${section(outside, "outside")}` : "");
   $("#files").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => openFile(S.files[b.dataset.i])));
   // One button folds or unfolds every folder: "Expand all" once no open folder is in view, "Collapse all" otherwise.
   const fold = $("#foldBtn");

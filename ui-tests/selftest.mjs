@@ -44,7 +44,7 @@ const EXPECTED = ORIGINAL.replace("sk_test_1", "sk_test_changed") + "SENTRY_DSN=
 // A plain text file, which sops encrypts as one block of text.
 const NOTES = "Recovery codes for the admin account\n7f3a-91c2-e5d0\n2b8e-40d7-a913\n";
 const NOTES_EXPECTED = NOTES + "c64f-1e8b-77a2\n";
-const EXPECTED_SHOTS = 33;
+const EXPECTED_SHOTS = 34;
 const TIMEOUT_MS = 180_000;
 
 // An age key pair, as age-keygen makes it: X25519 keys in bech32. CI runners
@@ -161,11 +161,16 @@ try {
   // Plaintext files aren't the app's business: neither listed nor opened.
   put(".env.example", "DATABASE_URL=\nSTRIPE_SECRET=\nJWT_SIGNING_KEY=\nSMTP_PASSWORD=\n");
   put(".gitignore", "/.env.staging\n");
+  const outsideFile = join(blog, "deploy", ".env.blog");
+  mkdirSync(join(blog, "deploy"));
+  writeFileSync(outsideFile, encrypt(".env.blog", "SITE_TOKEN=blog-t0ken\n"));
   writeFileSync(fixtureFile, JSON.stringify({
     teamKey: team.secret,
     // Files the test drops into the project while the app runs, like a git pull.
     preview: encrypt(".env.preview", "PREVIEW_URL=https://preview.example\n"),
     qa: encrypt(".env.qa", "QA=1\n"),
+    // In another repository, opened as a single file from outside the folder.
+    outside: outsideFile,
   }));
 
   // The project is a Git repository, the usual home of these files: the
@@ -177,6 +182,7 @@ try {
     git("init", "-q", "-b", "main");
     git("add", ".gitignore", ".env.example", "config");
     git("commit", "-q", "-m", "Add the example env file and the config");
+    git("init", "-q", "-b", "main", blog);
   } catch {
     throw new Error("the UI test needs git on PATH (the app itself works without it)");
   }
