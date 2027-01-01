@@ -22,14 +22,15 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # Both audits exit with an error when they find something, so the check is
-# whether they printed a report.
+# whether they printed a report. (jq 1.6's -e accepts an empty file.)
+has_report() { [ "$(jq 'has("vulnerabilities")' "$1")" = true ]; }
 rust_report() {
   cargo audit --json >"$1" || true
-  jq -e 'has("vulnerabilities")' "$1" >/dev/null || { echo "advisory-pr: cargo audit gave no report" >&2; exit 1; }
+  has_report "$1" || { echo "advisory-pr: cargo audit gave no report" >&2; exit 1; }
 }
 npm_report() {
   npm audit --json >"$1" || true
-  jq -e 'has("vulnerabilities")' "$1" >/dev/null || { echo "advisory-pr: npm audit gave no report" >&2; exit 1; }
+  has_report "$1" || { echo "advisory-pr: npm audit gave no report" >&2; exit 1; }
 }
 # One line per finding: "<id or severity> <package>", and how it reads in the PR.
 rust_list() {
