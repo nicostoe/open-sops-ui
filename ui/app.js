@@ -136,8 +136,11 @@ function setSideWidth(w) {
 // ---- main view -----------------------------------------------------------
 function setState(s) {
   S = s;
-  // The button truncates on the left (direction: rtl); <bdi> keeps the path itself left-to-right.
-  $("#folderBtn").innerHTML = `<bdi>${esc(S.folder)}</bdi>`;
+  // The path truncates on the left (direction: rtl); <bdi> keeps the path itself left-to-right.
+  $("#folderBtn").innerHTML = `${ic("folder")}<span class="mono path"><bdi>${esc(S.folder)}</bdi></span>${ic("chevron")}`;
+  $("#folderBtn").title = `Open folder\n${S.folder}`;
+  $("#versions").innerHTML = `<span>Open SOPS UI ${esc(S.version)}</span>` +
+    (S.sops.path ? `<span class="sopsinfo" title="${esc(S.sops.path)}">sops ${esc(S.sops.version)} · ${S.sops.source}</span>` : "");
   const hasKey = S.keys.some((k) => k.pubs.length);
   $("#keysDot").className = hasKey ? "" : "dot";
   const banner = $("#banner");
@@ -240,10 +243,7 @@ function renderFiles() {
     section(all.filter((e) => e.f.repo === r.root).map((e) => ({ ...e, path: e.f.rel || e.f.name })), r.root));
   $("#files").innerHTML = section(loose, S.folder) + repos.join("") +
     (S.files.length ? "" : `<div class="muted small" style="padding:6px 8px">No SOPS-encrypted files in this folder.</div>`) +
-    (S.scanLimited ? `<div class="small limitnote">This folder is too big to search completely. Open a subfolder, or lower the search depth in the settings.</div>` : "") +
-    `<button class="file addfile" id="newFile">${ic("plus")}<span>New file</span></button>` +
-    `<button class="file addfile" id="addFile">${ic("file")}<span>Open file</span></button>` +
-    (S.sops.path ? `<div class="sopsinfo" title="${esc(S.sops.path)}">sops ${esc(S.sops.version)} · ${S.sops.source}</div>` : "");
+    (S.scanLimited ? `<div class="small limitnote">This folder is too big to search completely. Open a subfolder, or lower the search depth in the settings.</div>` : "");
   $("#files").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => openFile(S.files[b.dataset.i])));
   // One button folds or unfolds every folder: "Expand all" once no open folder is in view, "Collapse all" otherwise.
   const fold = $("#foldBtn");
@@ -265,15 +265,6 @@ function renderFiles() {
     renderFiles();
     [...$("#files").querySelectorAll("[data-dir]")].find((d) => d.dataset.dir === key)?.focus();
   }));
-  $("#newFile").onclick = newFileDialog;
-  $("#addFile").onclick = async () => {
-    const p = await pick("file", "Open SOPS file", S.folder);
-    if (!p) return;
-    try {
-      setState(await api("addFile", { path: p }));
-      openFile(S.files.find((f) => f.path === p));
-    } catch (e) { fail(e); }
-  };
 }
 async function openFile(f) {
   if (!f) return;
@@ -1032,6 +1023,15 @@ $("#settingsBtn").innerHTML = ic("gear");
 $("#settingsBtn").onclick = settingsDialog;
 $("#keysBtn").onclick = keysDialog;
 $("#recBtn").onclick = recipientsDialog;
+$("#newFile").onclick = newFileDialog;
+$("#addFile").onclick = async () => {
+  const p = await pick("file", "Open SOPS file", S.folder);
+  if (!p) return;
+  try {
+    setState(await api("addFile", { path: p }));
+    openFile(S.files.find((f) => f.path === p));
+  } catch (e) { fail(e); }
+};
 async function openFolder(path) {
   try { cur = null; renderEditor(); setState(await scanning(api("setFolder", { path }))); } catch (e) { fail(e); }
 }
