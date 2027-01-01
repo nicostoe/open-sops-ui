@@ -698,6 +698,21 @@ fn git_flow(app: &mut App, root: &std::path::Path, key: &str) {
         (Some("clean"), Some("ok"))
     );
     assert_eq!(f["repo"], repo.to_string_lossy().to_string());
+
+    // A single file from elsewhere is marked as such, until a folder is opened.
+    assert_eq!(f["outside"], false);
+    let elsewhere = root.join("elsewhere.env");
+    std::fs::copy(&prod, &elsewhere).unwrap();
+    let elsewhere = elsewhere.to_string_lossy().to_string();
+    let added = app
+        .handle("addFile", &json!({ "path": elsewhere }))
+        .unwrap();
+    assert_eq!(file(&added, &elsewhere)["outside"], true);
+    assert_eq!(file(&added, &prod)["outside"], false);
+    let reopened = app
+        .handle("setFolder", &json!({ "path": work.to_string_lossy() }))
+        .unwrap();
+    assert!(find(&reopened, &elsewhere).is_none());
     assert_eq!(
         f["rel"],
         std::path::Path::new("config")

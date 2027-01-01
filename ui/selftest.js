@@ -72,6 +72,11 @@
     check(fileBtn(".env.production").querySelector(".gs")?.innerText === "N", "a file that isn't committed yet is marked");
     check(!fileBtn("app.yaml").querySelector(".gs"), "a committed file has no mark");
     check(text(".sopsinfo").startsWith("sops "), "the app found sops");
+    const rect = (s) => q(s).getBoundingClientRect();
+    check(text("#versions").includes(`Open SOPS UI ${S.version}`) && q("#versions .sopsinfo"), "the app's version stands next to the one of sops");
+    check(Math.abs(rect("#versions").bottom - rect("aside").bottom) <= 1, "the versions sit at the bottom of the file list");
+    check(["#newFile", "#addFile", "#foldBtn", "#refreshBtn"].every((b) => q(b).closest(".sidehead") && !q(b).disabled && Math.abs(rect(b).top - rect("#refreshBtn").top) <= 1), "new file and open file are in the row with collapse and refresh");
+    check(q("header #folderBtn").innerText.includes(S.folder) && q("#folderBtn").title.startsWith("Open folder"), "the top bar names the open folder and offers another");
     check(q("#keysDot").className === "dot", "a missing key is flagged");
     await shot("01-start-without-key");
 
@@ -366,6 +371,22 @@
     check(document.querySelectorAll("#dlg [data-r]").length === 1, "the other recently opened folder is offered");
     await shot("13-recent-folders");
     await click("#dlg [data-close]");
+
+    // A single file from elsewhere gets a section of its own, without Git information.
+    check(!q("#files .outside"), "without files from elsewhere there is no section for them");
+    await addFile(fx.outside);
+    check(cur?.path === fx.outside && rect("#files .file.active").bottom <= rect("#files").bottom + 1, "the file opens and is scrolled into view");
+    const outside = q("#files .outside");
+    check(outside?.innerText.includes("Outside this folder") && !outside.querySelector(".branch"), "a file from elsewhere is listed under its own heading, without a branch");
+    check(document.querySelectorAll("#files .repo:not(.outside)").length === 1, "its repository gets no section");
+    check(outside.compareDocumentPosition(fileBtn(".env.blog")) & Node.DOCUMENT_POSITION_FOLLOWING && outside.compareDocumentPosition(fileBtn(".env")) & Node.DOCUMENT_POSITION_PRECEDING, "the section comes last and holds only that file");
+    check(!fileBtn(".env.blog").querySelector(".gs"), "it has no Git mark");
+    check(outside.nextElementSibling.title.includes("blog"), "its full path is shown");
+    await shot("13a-outside-file");
+    setState(await api("setFolder", { path: S.folder }));
+    check(!q("#files .outside"), "opening a folder clears the section");
+    fileBtn(".env.production").click();
+    await until("the project's file again", () => cur && cur.path.endsWith(".env.production") && q("#editor .row"));
 
     // A new encrypted file, created from the sidebar.
     await click("#newFile");

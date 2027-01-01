@@ -48,7 +48,9 @@ textarea { padding: 8px 10px; height: auto; width: 100%; resize: vertical; }
 
 header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
 header .title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
-header .folder { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+header .folder { max-width: 46vw; min-width: 0; margin-left: 6px; }
+header .folder svg { color: var(--text2); }
+header .folder .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
 header .spacer { flex: 1; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
 
@@ -62,7 +64,10 @@ main { flex: 1; display: grid; grid-template-columns: var(--side-w, 250px) minma
 #resizer:hover::after, #resizer:focus-visible::after, body.resizing #resizer::after { background: var(--accent); }
 #resizer:focus-visible { outline: none; }
 body.resizing { cursor: col-resize; user-select: none; }
-aside { background: var(--side); border-right: 1px solid var(--line); padding: 10px 8px; overflow: auto; position: relative; }
+aside { background: var(--side); border-right: 1px solid var(--line); padding: 10px 8px 0; position: relative;
+  display: flex; flex-direction: column; min-height: 0; }
+/* Only the list scrolls; the buttons above it and the versions below stay in view. */
+#files { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
 /* A thin moving bar while the folder is scanned. It appears only when a scan
    takes longer than a moment, so quick refreshes don't flicker. */
 .scanbar { position: absolute; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; opacity: 0; transition: opacity .15s; }
@@ -137,8 +142,10 @@ aside.scanning .scanbar { opacity: 1; transition-delay: .3s; }
 .spin svg { animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin svg { animation: none; } }
-.addfile { color: var(--text2); margin-top: 4px; }
-.sopsinfo { color: var(--muted); font-size: 12px; padding: 14px 8px 2px; }
+/* App and sops version at the bottom of the file list; side by side, or on two lines when it's narrow. */
+#versions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin: 0 -8px; padding: 7px 16px;
+  border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+#versions:empty { display: none; }
 
 section#editor { padding: 20px 24px; overflow: auto; }
 .empty { max-width: 420px; margin: 12vh auto 0; text-align: center; color: var(--text2); }
