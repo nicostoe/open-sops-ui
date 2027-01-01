@@ -11,17 +11,17 @@
 #
 # Tag v1.2.0          -> 1.2.0   (or RELEASE_TAG=v1.2.0, for a release started
 #                                 from the Actions tab, before the tag exists)
-# Tag v1.2.0-beta.4   -> 1.2.0-beta.4
+# Tag v1.2.0-rc.4   -> 1.2.0-rc.4
 # Any other CI build  -> <version being worked on>-dev.<run number>, from the
 #                        tags (scripts/next-release.sh dev)
 # Local, outside CI   -> the version in tauri.conf.json, which only serves
 #                        local builds: releases take theirs from the tag
 #
 # The packages themselves keep the plain x.y.z: .rpm refuses a "-" in the
-# version and .deb would sort a release below its own betas. Where a format has
+# version and .deb would sort a release below its own release candidates. Where a format has
 # a separate field, it gets the pre-release: the MSI's fourth number (a label
 # only; Windows Installer compares the first three) and the rpm release, which
-# makes dnf order 1.2.0-0.beta.4 < 1.2.0-0.beta.5 < 1.2.0-1.
+# makes dnf order 1.2.0-0.rc.4 < 1.2.0-0.rc.5 < 1.2.0-1.
 #
 # Usage: scripts/version.sh   (in GitHub Actions it also writes $GITHUB_ENV)
 set -euo pipefail
@@ -41,7 +41,7 @@ else
 fi
 
 semver='^([0-9]+)\.([0-9]+)\.([0-9]+)(-([0-9A-Za-z.-]+))?$'
-[[ "$version" =~ $semver ]] || { echo "version.sh: '$version' isn't a version like 1.2.0 or 1.2.0-beta.4" >&2; exit 1; }
+[[ "$version" =~ $semver ]] || { echo "version.sh: '$version' isn't a version like 1.2.0 or 1.2.0-rc.4" >&2; exit 1; }
 core="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
 pre="${BASH_REMATCH[5]}"
 

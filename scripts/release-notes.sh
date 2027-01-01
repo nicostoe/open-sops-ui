@@ -2,9 +2,9 @@
 # Prints the release notes for a version tag: the changes since the previous
 # release, grouped by commit type (cliff.toml).
 #
-# A pre-release (v1.2.0-beta.1) lists the changes since the tag before it.
-# A release (v1.2.0) lists everything since the last release, so the betas
-# leading up to it are folded in.
+# A pre-release (v1.2.0-rc.1) lists the changes since the tag before it.
+# A release (v1.2.0) lists everything since the last release, so the release
+# candidates leading up to it are folded in.
 #
 # Usage: scripts/release-notes.sh [tag]
 #   without a tag: the changes not released yet, as a preview.
