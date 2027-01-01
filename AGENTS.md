@@ -13,7 +13,7 @@ A Tauri 2 desktop app for SOPS-encrypted files (env, YAML, JSON, INI and plain t
 - `ui-tests/selftest.mjs`: runs that test against a binary with throwaway folders and checks the files on disk. Plain Node, no dependencies.
 - `.github/workflows/build.yml`: on pull requests, pushes to `main`, weekly, and called by the release workflow. Jobs: `build` (tests, packages, smoke test and UI test per platform), `distros` (packages installed and UI-tested in distribution containers), `os-versions` (UI test on the older macOS runners), `screenshots` (one artifact with every platform's pictures), `required` ("All checks passed", the single check the ruleset for `main` requires).
 - `.github/workflows/release.yml`: started from the Actions tab (`stable` or `rc`, with a `patch`/`minor`/`major` bump), or by a pushed `v*` tag. Calls `build.yml`, then publishes a GitHub release. A tag with a `-suffix` becomes a pre-release. From the Actions tab, `scripts/next-release.sh` picks the tag from the existing tags alone and takes the current `main`. The build gets that commit and tag (`build.yml` inputs `ref` and `tag`; `version.sh` reads `RELEASE_TAG`), and the tag is created only after the build passed, so a failed build leaves no tag. `scripts/test-next-release.sh` checks the numbering against throwaway tags.
-- `.github/workflows/audit.yml`: weekly `cargo audit` and `npm audit`.
+- `.github/workflows/audit.yml`: weekly `cargo audit` and `npm audit`. When they find something, `scripts/advisory-pr.sh` opens a pull request with the fixes; `scripts/test-advisory-pr.sh` checks it with stand-ins for `cargo`, `npm` and `gh`.
 - `scripts/fetch-sops.sh`: downloads the pinned sops into `vendor/sops/` (git-ignored) and verifies it with cosign and SHA-256. The `SOPS_VERSION` line carries a Renovate comment; keep its format, `renovate.json` matches it with a regex.
 - `scripts/smoke-test.sh`: installs the built package and runs `open-sops-ui --self-check` (CI only; it installs the app).
 - `scripts/ui-test.sh`, `scripts/distro-test.sh`: run the UI test, on a runner or inside a distribution container.
@@ -89,7 +89,7 @@ If a release candidate of a higher version than the bump says is already out, bo
 
 - **Renovate** (`renovate.json`) opens pull requests as soon as it finds an update, without Dependency Dashboard approval, and keeps them rebased on `main`. Minor and patch updates come grouped and merge themselves once CI is green; so does a new `sops` release, in its own pull request. Major updates wait for a manual merge. Lock file maintenance runs on Mondays. The Renovate GitHub App has to be installed on the repository.
 - The bundled `sops` is pinned in `scripts/fetch-sops.sh`, verified with cosign and SHA-256; its MPL 2.0 licence text ships next to the binary.
-- `audit.yml` checks the Rust and npm dependencies weekly for known vulnerabilities.
+- `audit.yml` checks the Rust and npm dependencies weekly for known vulnerabilities and opens a pull request (branch `security/advisories`, rebuilt on each run) that updates the affected packages in the lock files. Renovate's own vulnerability check covers only direct dependencies. GitHub starts the checks on that pull request only after someone presses "Approve workflows to run". An advisory without a compatible fix keeps the audit red.
 
 ## Commit messages
 

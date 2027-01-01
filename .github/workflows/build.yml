@@ -114,6 +114,10 @@ jobs:
         if: runner.os == 'Linux'
         run: scripts/test-next-release.sh
 
+      - name: Test the audit's pull request
+        if: runner.os == 'Linux'
+        run: scripts/test-advisory-pr.sh
+
       - name: Test the package names
         run: scripts/test-collect-bundles.sh
 

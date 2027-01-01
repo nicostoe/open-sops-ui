@@ -1,7 +1,11 @@
 name: Audit
 
 # Weekly check for known vulnerabilities in dependencies. A failed run means
-# an advisory affects a dependency in Cargo.lock or package-lock.json.
+# an advisory affects a dependency in Cargo.lock or package-lock.json; the
+# second job then opens a pull request with the updates that fix it.
+#
+# That needs Settings → Actions → General → "Allow GitHub Actions to create
+# and approve pull requests".
 on:
   workflow_dispatch:
   schedule:
@@ -27,3 +31,24 @@ jobs:
       - name: npm dependencies
         if: always()
         run: npm audit --audit-level=high
+
+  fix:
+    name: Open a pull request with the fixes
+    needs: audit
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Update the affected packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/ci-annotate.sh "Audit pull request" scripts/advisory-pr.sh
